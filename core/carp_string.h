@@ -1,3 +1,5 @@
+#include <errno.h>
+
 #include "carp_utf8.h"
 
 String String_allocate(int len, char byte) {
@@ -324,8 +326,10 @@ String Int_unsafe_MINUS_format(const String* str, int x) {
 
 bool Int_from_MINUS_string_MINUS_internal(const String* s, int* target) {
     char* err;
-    *target = (int)strtol(*s, &err, 10);
-    return *err == 0;
+    errno = 0;
+    long n = strtol(*s, &err, 10);
+    *target = (int)n;
+    return *err == 0 && errno != ERANGE && n >= INT_MIN && n <= INT_MAX;
 }
 
 String Long_str(Long x) {
@@ -345,8 +349,9 @@ String Long_unsafe_MINUS_format(const String* str, Long x) {
 
 bool Long_from_MINUS_string_MINUS_internal(const String* s, Long* target) {
     char* err;
+    errno = 0;
     *target = strtoll(*s, &err, 10);
-    return *err == 0;
+    return *err == 0 && errno != ERANGE;
 }
 
 String Byte_str(uint8_t x) {
@@ -366,8 +371,9 @@ String Byte_unsafe_MINUS_format(const String* str, uint8_t x) {
 
 uint8_t Byte_from_MINUS_string_MINUS_internal(const String* s, byte* target) {
     char* err;
-    *target = (uint8_t)strtol(*s, &err, 10);
-    return *err == 0;
+    long n = strtol(*s, &err, 10);
+    *target = (uint8_t)n;
+    return *err == 0 && n >= 0 && n <= UINT8_MAX;
 }
 
 int String_index_MINUS_of_MINUS_any_MINUS_from(const String* s,

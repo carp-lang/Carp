@@ -154,6 +154,23 @@
   (assert-nothing test
                   &(Int.from-string "abc")
                   "from-string returns Nothing for invalid input")
+  (assert-ref-equal test
+                    (Maybe.Just MAX)
+                    (Int.from-string "2147483647")
+                    "from-string reads MAX")
+  (assert-ref-equal test
+                    (Maybe.Just MIN)
+                    (Int.from-string "-2147483648")
+                    "from-string reads MIN")
+  (assert-nothing test
+                  &(Int.from-string "2147483648")
+                  "from-string returns Nothing above MAX")
+  (assert-nothing test
+                  &(Int.from-string "-2147483649")
+                  "from-string returns Nothing below MIN")
+  (assert-nothing test
+                  &(Int.from-string "4294967296")
+                  "from-string returns Nothing past 32 bits")
   (assert-true test
                (Int.> MAX 0)
                "MAX is positive")
