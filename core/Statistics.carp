@@ -55,10 +55,10 @@ collection of values.")
     (let [n (Array.length data)
           sorted (Array.sorted data)]
       (cond (= n 0) 0.0
-            (= (mod n 2) 1) @(Array.unsafe-nth data (/ n 2))
+            (= (mod n 2) 1) @(Array.unsafe-nth &sorted (/ n 2))
             (let [mid (/ n 2)] ; else
-              (/ (+ (the Double @(Array.unsafe-nth data (dec mid)))
-                    @(Array.unsafe-nth data mid))
+              (/ (+ (the Double @(Array.unsafe-nth &sorted (dec mid)))
+                    @(Array.unsafe-nth &sorted mid))
                   2.0)))))
 
   (doc low-median "Compute the low median of the samples data.")
@@ -66,8 +66,8 @@ collection of values.")
     (let [n (Array.length data)
           sorted (Array.sorted data)]
       (cond (= n 0) 0.0
-            (= (mod n 2) 1) @(Array.unsafe-nth data (/ n 2))
-            @(Array.unsafe-nth data (dec (/ n 2)))))) ; else
+            (= (mod n 2) 1) @(Array.unsafe-nth &sorted (/ n 2))
+            @(Array.unsafe-nth &sorted (dec (/ n 2)))))) ; else
 
   (doc high-median "Compute the high median of the samples data.")
   (defn high-median [data]
@@ -75,18 +75,18 @@ collection of values.")
           sorted (Array.sorted data)]
       (if (= n 0)
         0.0
-        @(Array.unsafe-nth data (/ n 2)))))
+        @(Array.unsafe-nth &sorted (/ n 2)))))
 
   (doc grouped-median "Compute the grouped median of the samples data.")
   (defn grouped-median [data interval]
     (let [n (Array.length data)
           sorted (Array.sorted data)]
       (cond (= n 0) 0.0
-            (= n 1) @(Array.unsafe-nth data 0)
-            (let [x @(Array.unsafe-nth data (/ n 2)) ; else
+            (= n 1) @(Array.unsafe-nth &sorted 0)
+            (let [x @(Array.unsafe-nth &sorted (/ n 2)) ; else
                   l (- x (/ (from-int interval) 2.0))
-                  cf (Maybe.from (Array.index-of data &x) -1)
-                  f (Array.element-count data &x)]
+                  cf (Maybe.from (Array.index-of &sorted &x) -1)
+                  f (Array.element-count &sorted &x)]
               (+ l (/ (* (from-int interval) (- (/ (from-int n) 2.0) (from-int cf)))
                       (from-int f)))))))
 

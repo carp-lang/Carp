@@ -145,6 +145,14 @@
                     (Success [10 8 6 4 2])
                     (range 10 1 -2)
                     "range backwards works as expected if we dont exactly hit")
+  (assert-ref-equal test
+                    (Success [5])
+                    (range 5 5 1)
+                    "range works as expected if start and end are equal")
+  (assert-ref-equal test
+                    (Success [5])
+                    (range 5 5 -1)
+                    "range backwards works as expected if start and end are equal")
   (assert-error test
                 &(range 10 1 2)
                 "range backwards works as expected if we go forwards instead")
