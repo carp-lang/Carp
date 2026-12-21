@@ -47,4 +47,14 @@
                 1
                 (/ 3 2)
                 "integer division truncates as expected")
+  (assert-equal test
+                &(Maybe.Just 255b)
+                &(Byte.from-string "255")
+                "from-string reads 255")
+  (assert-nothing test
+                  &(Byte.from-string "256")
+                  "from-string returns Nothing above 255")
+  (assert-nothing test
+                  &(Byte.from-string "-1")
+                  "from-string returns Nothing below 0")
 )

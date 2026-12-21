@@ -83,4 +83,14 @@
                 &(Maybe.Just -21474836470l)
                 &(from-string "-21474836470")
                 "from-string reads past 32 bits")
+  (assert-equal test
+                &(Maybe.Just Long.MIN)
+                &(Long.from-string "-9223372036854775808")
+                "from-string reads the int64 minimum")
+  (assert-nothing test
+                  &(Long.from-string "9223372036854775808")
+                  "from-string returns Nothing above MAX")
+  (assert-nothing test
+                  &(Long.from-string "-9223372036854775809")
+                  "from-string returns Nothing below MIN")
 )
