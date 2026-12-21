@@ -28,6 +28,7 @@ jobs:
                        sdl2_image \
                        sdl2_mixer \
                        sdl2_ttf
+          echo "PKG_CONFIG_PATH=$(brew --prefix readline)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
 
       - uses: haskell-actions/setup@v2
         with:
