@@ -16,6 +16,7 @@ jobs:
     - uses: haskell-actions/setup@v2
       with:
         enable-stack: true
+        stack-no-global: true
         stack-version: 'latest'
 
     - name: Install SDL dependency (for SDL tests)
