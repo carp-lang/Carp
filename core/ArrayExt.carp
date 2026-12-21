@@ -16,7 +16,7 @@ the input given was wrong, containing an error message.")
       (let-do [x (allocate (Int.inc (Int.abs (to-int (/ (- end start) step)))))
                e start
                i 0
-               op (if (< start end) <= >=)]
+               op (if (< step (zero)) >= <=)]
         (while (op e end)
           (do
             (aset! &x i e)

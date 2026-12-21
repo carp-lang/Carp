@@ -31,6 +31,14 @@
                 (median &[1.0 2.0 3.0])
                 "median works as expected")
   (assert-equal test
+                2.0
+                (median &[3.0 1.0 2.0])
+                "median works on unsorted data")
+  (assert-equal test
+                2.5
+                (median &[4.0 1.0 3.0 2.0])
+                "median works on unsorted data of even length")
+  (assert-equal test
                 2.5
                 (mean &[1.0 2.0 4.5])
                 "mean works as expected")
@@ -39,9 +47,17 @@
                 (low-median &[1.0 2.0 4.0 5.0])
                 "low-median works as expected")
   (assert-equal test
+                2.0
+                (low-median &[5.0 4.0 2.0 1.0])
+                "low-median works on unsorted data")
+  (assert-equal test
                 4.0
                 (high-median &[1.0 2.0 4.0 5.0])
                 "high-median works as expected")
+  (assert-equal test
+                4.0
+                (high-median &[5.0 4.0 2.0 1.0])
+                "high-median works on unsorted data")
   (assert-equal test
                 3.0
                 (grouped-median &[1.0 2.0 4.0 5.0] 2)
@@ -50,6 +66,10 @@
                 2.5
                 (grouped-median &[1.0 2.0 4.0 5.0] 3)
                 "grouped-median works as expected II")
+  (assert-equal test
+                3.0
+                (grouped-median &[5.0 4.0 2.0 1.0] 2)
+                "grouped-median works on unsorted data")
   (assert-equal test
                 1.0
                 (variance &[1.0 2.0 4.0 5.0])
