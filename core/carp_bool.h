@@ -16,5 +16,5 @@ bool Bool_and(bool a, bool b) {
 }
 
 bool Bool_or(bool a, bool b) {
-    return a && b;
+    return a || b;
 }
