@@ -1,0 +1,7 @@
+(Project.config "file-path-print-length" "short")
+
+(defn eat [s]
+  (String.append &s "!"))
+
+(defn f [s]
+  (ignore $[(eat s) (eat s)]))

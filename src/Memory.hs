@@ -96,19 +96,20 @@ manageMemory typeEnv globalEnv root =
     visitArray :: XObj -> State MemState (Either TypeError XObj)
     visitArray xobj@(ArrPat arr) =
       do
-        mapM_ visit arr
+        visited <- mapM visit arr
         results <- mapM (unmanage typeEnv globalEnv) arr
-        whenRight (sequence results) $
-          do
-            _ <- manage typeEnv globalEnv xobj -- TODO: result is discarded here, is that OK?
-            pure (Right xobj)
+        manage typeEnv globalEnv xobj
+        pure $ do
+          okArr <- sequence visited
+          _ <- sequence results
+          Right xobj {xobjObj = Arr okArr}
     visitArray _ = error "Must visit array."
     visitStaticArray :: XObj -> State MemState (Either TypeError XObj)
     visitStaticArray xobj@(StaticArrPat arr) =
       do
-        mapM_ visit arr
+        visited <- mapM visit arr
         results <- mapM (unmanage typeEnv globalEnv) arr
-        whenRight (sequence results) $ do
+        whenRight (sequence visited >> sequence results) $ do
           -- We know that we want to add a deleter for the static array here
           let var = varOfXObj xobj
               t = case xobjTy xobj of
@@ -123,7 +124,9 @@ manageMemory typeEnv globalEnv root =
           let newDeleters = Set.insert deleter (memStateDeleters m)
               newDeps = Set.insert t (memStateDeps m)
           put $ m {memStateDeleters = newDeleters, memStateDeps = newDeps}
-          pure (Right xobj)
+          pure $ do
+            okArr <- sequence visited
+            Right xobj {xobjObj = StaticArr okArr}
     visitStaticArray _ = error "Must visit static array."
     visitList :: XObj -> State MemState (Either TypeError XObj)
     visitList xobj@(XObj (Lst lst) i t) =

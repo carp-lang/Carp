@@ -372,6 +372,13 @@
       (StaticArray.aupdate! xs 1 &first-letter)
       (assert (= $[@"abc" @"x"] xs)))))
 
+(defn array-literal-let []
+  (let [xs [(let [s @"abc"] (String.length &s)) 2]]
+    (assert (= &[3 2] &xs))))
+
+(defn static-array-literal-let []
+  (assert (= 5 (StaticArray.sum $[(let [s @"abc"] (String.length &s)) 2]))))
+
 (defn string-append-leak-test []
   (let [a "abcdef"
         b "ghijklmnopqrstuvwxyz"]
@@ -610,6 +617,8 @@
   (assert-no-leak test array-copy-map-2 "array-copy-map-2 does not leak")
   (assert-no-leak test array-map-reduce "array-map-reduce does not leak")
   (assert-no-leak test static-array-aupdate! "static-array-aupdate! does not leak")
+  (assert-no-leak test array-literal-let "array-literal-let does not leak")
+  (assert-no-leak test static-array-literal-let "static-array-literal-let does not leak")
   (assert-no-leak test string-append-leak-test "String.append does not leak")
   (assert-no-leak test lambda-1 "lambda-1 does not leak")
   (assert-no-leak test lambda-2 "lambda-2 does not leak")
