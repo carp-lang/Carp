@@ -191,11 +191,13 @@ visitDef _ _ _ _ _ x = pure (Left (CannotConcretize x))
 visitLet :: Visitor
 visitLet visited allowAmbig level tenv env (ListPat (LetPat letExpr arr@(ArrPat bindings) body)) =
   do
-    bindings' <- fmap sequence (mapM (visit visited allowAmbig level tenv env) bindings)
+    bindings' <- fmap (fmap concat . sequence) (mapM visitBinding (pairwise bindings))
     body' <- visit visited allowAmbig level tenv env body
     c <- mapM (concretizeTypeOfXObj tenv env . fst) (pairwise bindings)
     pure (sequence c >> go bindings' body')
   where
+    -- The name introduces a local, so it must not be looked up in the environment.
+    visitBinding (name, value) = fmap (fmap (\ok -> [name, ok])) (visit visited allowAmbig level tenv env value)
     go x' y = do
       okBindings <- x'
       okBody <- y
@@ -383,6 +385,10 @@ visitFn _ _ _ _ _ x = pure (Left (CannotConcretize x))
 
 -- | Concretely type a unique symbol.
 visitSymbol :: [SymPath] -> Bool -> TypeEnv -> Env -> XObj -> State [XObj] (Either TypeError XObj)
+visitSymbol _ _ _ _ xobj@(SymPat _ (LookupLocal _)) =
+  -- Not every local is in the environment here, so looking one up by name could
+  -- find a global with the same name instead.
+  pure (Right xobj)
 visitSymbol visited allowAmbig tenv env xobj@(SymPat path mode) =
   case search env path of
     Right (foundEnv, binder)

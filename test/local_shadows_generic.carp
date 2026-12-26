@@ -1,0 +1,51 @@
+(load "Test.carp")
+(use Test)
+
+; Regression test: a local with the same name as a generic global used to be
+; mistaken for a use of that global. This emitted an instance of it with
+; unresolved types, which broke the generated C.
+; `bottom` is a template in core, `twin` a generic function defined here.
+
+(defn twin [x] x)
+
+(defn call [f] (~f))
+
+(defn in-let [x]
+  (let [bottom (+ x 1)]
+    (* bottom 2)))
+
+(defn unused-in-let [x]
+  (let [bottom (+ x 1)]
+    x))
+
+(defn in-match [m]
+  (match m
+    (Maybe.Just bottom) (* bottom 2)
+    (Maybe.Nothing) 0))
+
+(defn in-closure [x]
+  (let [bottom (+ x 1)]
+    (call &(fn [] (* bottom 2)))))
+
+(defn in-set [x]
+  (let-do [bottom 0]
+    (set! bottom (+ x 1))
+    (* bottom 2)))
+
+(defn local-function [x]
+  (let [twin (fn [y] (+ y 1))]
+    (* (twin x) 2)))
+
+(defn global-in-binding [x]
+  (let [y (twin x)
+        g twin]
+    (+ y (g 2))))
+
+(deftest test
+  (assert-equal test 4 (in-let 1) "let binding")
+  (assert-equal test 1 (unused-in-let 1) "unused let binding")
+  (assert-equal test 4 (in-match (Maybe.Just 2)) "match variable")
+  (assert-equal test 4 (in-closure 1) "captured let binding")
+  (assert-equal test 4 (in-set 1) "let binding changed with set!")
+  (assert-equal test 4 (local-function 1) "let binding that holds a function")
+  (assert-equal test 4 (global-in-binding 2) "generic global used in a let binding"))
