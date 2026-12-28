@@ -1,0 +1,6 @@
+(Project.config "file-path-print-length" "short")
+
+(defmacro m [] (eval 'car))
+
+(defn main []
+  (do (m) 0))
