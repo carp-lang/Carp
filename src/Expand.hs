@@ -24,6 +24,12 @@ isDynamicCallable (XObj (Closure inner _) _ outerTy) =
   outerTy == Just DynamicTy || xobjTy inner == Just DynamicTy
 isDynamicCallable _ = False
 
+-- | Builtin commands and primitives, as they are bound in the environment.
+isBuiltinCallable :: XObj -> Bool
+isBuiltinCallable (XObj (Lst (XObj (Command _) _ _ : _)) _ _) = True
+isBuiltinCallable (XObj (Lst (XObj (Primitive _) _ _ : _)) _ _) = True
+isBuiltinCallable _ = False
+
 -- | Used for calling back to the 'eval' function in Eval.hs
 type DynamicEvaluator = Context -> XObj -> IO (Context, Either EvalError XObj)
 
@@ -398,7 +404,7 @@ expandAt pos mode eval ctx xobj =
               | otherwise = lookupBinderInGlobalEnv ctx (markQualified path)
             substitute found =
               let result = matchDef found
-               in if pos == ValuePosition && (isMacroCallable result || isDynamicCallable result)
+               in if pos == ValuePosition && (isMacroCallable result || isDynamicCallable result || isBuiltinCallable result)
                     then xobj
                     else result
             isPrivate m x (SymPath p' _) =
