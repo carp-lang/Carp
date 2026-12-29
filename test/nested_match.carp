@@ -1,0 +1,252 @@
+(load "Test.carp")
+(use Test)
+
+; Nested constructor patterns used to drop earlier binders during qualification
+; and emit the wrong member path for inner fields. These cases cover both.
+
+(deftype (P a)
+  (Q [a (Maybe a)])
+  (R [(Maybe a) a])
+  (S [a (Maybe a) a])
+  (T [(Maybe a) (Maybe a)])
+  (U [(Maybe a) a (Maybe a)]))
+
+(deftype Inner (Pair [Int Int]))
+(deftype Outer (Two [Inner Inner]) (One [Inner]))
+
+(deftype (Nest a) (Nested [a]) (End []))
+(deftype (Boxy a) (Hold [a]))
+(deftype Point [x Int y Int])
+(deftype Holder (Wrap [Point]))
+
+(defn call [f] (~f))
+
+(defn assert-no-leak [state f descr]
+  (do
+    (Debug.reset-memory-balance!)
+    (f)
+    (assert-equal state 0l (Debug.memory-balance) descr)))
+
+(defn depth2 [m]
+  (match m
+    (Maybe.Just (Maybe.Just bottom)) (* bottom 2)
+    _ 0))
+
+(defn depth3 [m]
+  (match m
+    (Maybe.Just (Maybe.Just (Maybe.Just id))) (* id 2)
+    _ 0))
+
+(defn depth5 [m]
+  (match m
+    (Maybe.Just (Maybe.Just (Maybe.Just (Maybe.Just (Maybe.Just x))))) x
+    _ 0))
+
+(defn nested-first [p]
+  (match p
+    (P.R (Maybe.Just y) bottom) (+ y bottom)
+    _ 0))
+
+(defn nested-middle [p]
+  (match p
+    (P.S a (Maybe.Just bottom) c) (+ a (+ bottom c))
+    _ 0))
+
+(defn nested-last [p]
+  (match p
+    (P.Q bottom (Maybe.Just y)) (+ bottom y)
+    _ 0))
+
+(defn nested-last-nothing [p]
+  (match p
+    (P.Q bottom (Maybe.Nothing)) bottom
+    _ 0))
+
+(defn two-nested [p]
+  (match p
+    (P.T (Maybe.Just bottom) (Maybe.Just y)) (+ bottom y)
+    _ 0))
+
+(defn sibling-before-after [p]
+  (match p
+    (P.S bottom (Maybe.Just y) zero) (+ bottom (+ y zero))
+    _ 0))
+
+(defn wild-before [p]
+  (match p
+    (P.Q _ (Maybe.Just y)) y
+    _ 0))
+
+(defn wild-inner [p]
+  (match p
+    (P.Q bottom (Maybe.Just _)) bottom
+    _ 0))
+
+(defn no-binder-nested [p]
+  (match p
+    (P.Q x (Maybe.Nothing)) x
+    (P.Q _ (Maybe.Just _)) 1))
+
+(defn multi-case [p]
+  (match p
+    (P.Q bottom (Maybe.Just y)) (+ bottom y)
+    (P.R (Maybe.Just y) bottom) (+ y bottom)
+    (P.T (Maybe.Just a) (Maybe.Nothing)) a
+    _ 0))
+
+(defn reuse-name-arms [p]
+  (match p
+    (P.Q bottom (Maybe.Just y)) (+ bottom y)
+    (P.R (Maybe.Just bottom) y) (+ bottom y)
+    _ 0))
+
+(defn shadow-id [m]
+  (match m
+    (Maybe.Just id) (* id 3)
+    (Maybe.Nothing) 0))
+
+(defn shadow-zero [m]
+  (match m
+    (Maybe.Just zero) (+ zero 4)
+    (Maybe.Nothing) 0))
+
+(defn issue-1618 []
+  (match (Outer.Two (Inner.Pair 1 2) (Inner.Pair 3 4))
+    (Outer.Two (Inner.Pair v1 v2) (Inner.Pair v3 v4))
+      (+ v1 (+ (* 10 v2) (+ (* 100 v3) (* 1000 v4))))
+    _ 0))
+
+(defn match-ref-nested [p]
+  (match-ref p
+    (P.Q bottom (Maybe.Just y)) (+ @bottom @y)
+    _ 0))
+
+(defn match-ref-1618 [o]
+  (match-ref o
+    (Outer.Two (Inner.Pair v1 v2) (Inner.Pair v3 v4))
+      (+ @v1 (+ (* 10 @v2) (+ (* 100 @v3) (* 1000 @v4))))
+    _ 0))
+
+(defn nested-string [p]
+  (match p
+    (P.Q bottom (Maybe.Just y)) (+ (String.length &bottom) (String.length &y))
+    _ 0))
+
+(defn nested-array [m]
+  (match m
+    (Maybe.Just (Maybe.Just xs)) (Array.length &xs)
+    _ 0))
+
+(defn match-ref-string [p]
+  (match-ref p
+    (P.Q bottom (Maybe.Just y)) (+ (String.length bottom) (String.length y))
+    _ 0))
+
+(defn nested-inside-let [p]
+  (let [n 10]
+    (match p
+      (P.Q bottom (Maybe.Just y)) (+ n (+ bottom y))
+      _ n)))
+
+(defn nested-inside-lambda [p]
+  (let [f (fn [q]
+            (match q
+              (P.Q bottom (Maybe.Just y)) (+ bottom y)
+              _ 0))]
+    (f p)))
+
+(defn capture-nested [p]
+  (match p
+    (P.Q bottom (Maybe.Just y))
+      (call &(fn [] (+ bottom y)))
+    _ 0))
+
+(defn match-inside-match [m]
+  (match m
+    (Maybe.Just inner)
+      (match inner
+        (P.Q bottom (Maybe.Just y)) (+ bottom y)
+        _ 0)
+    (Maybe.Nothing) 0))
+
+(defn shadow-across-depth [m]
+  (match m
+    (Maybe.Just x)
+      (match x
+        (Maybe.Just x) (* x 2)
+        (Maybe.Nothing) 0)
+    (Maybe.Nothing) 0))
+
+(defn recursive-nested-pattern [n]
+  (match n
+    (Nest.Nested (Nest.Nested (Nest.End))) 3
+    (Nest.Nested (Nest.End)) 2
+    (Nest.Nested _) 1
+    (Nest.End) 0))
+
+(defn product-in-sum [h]
+  (match h
+    (Holder.Wrap p) (+ @(Point.x &p) @(Point.y &p))))
+
+(defn boxy-nested [b]
+  (match b
+    (Boxy.Hold (Maybe.Just bottom)) (* bottom 2)
+    (Boxy.Hold (Maybe.Nothing)) 0))
+
+(defn result-nested [r]
+  (match r
+    (Result.Success (Maybe.Just bottom)) bottom
+    (Result.Success (Maybe.Nothing)) 0
+    (Result.Error _) -1))
+
+(defn leak-nested-strings []
+  (ignore (nested-string (P.Q @"x" (Maybe.Just @"y")))))
+
+(defn leak-nested-array []
+  (ignore (nested-array (Maybe.Just (Maybe.Just [1 2 3])))))
+
+(defn leak-match-ref-strings []
+  (let [p (P.Q @"x" (Maybe.Just @"y"))]
+    (ignore (match-ref-string &p))))
+
+(deftest test
+  (assert-equal test 4 (depth2 (the (Maybe (Maybe Int)) (Maybe.Just (Maybe.Just 2)))) "depth 2")
+  (assert-equal test 4 (depth3 (the (Maybe (Maybe (Maybe Int))) (Maybe.Just (Maybe.Just (Maybe.Just 2))))) "depth 3")
+  (assert-equal test 5 (depth5 (the (Maybe (Maybe (Maybe (Maybe (Maybe Int))))) (Maybe.Just (Maybe.Just (Maybe.Just (Maybe.Just (Maybe.Just 5))))))) "depth 5")
+  (assert-equal test 5 (nested-first (P.R (Maybe.Just 3) 2)) "nested constructor first")
+  (assert-equal test 9 (nested-middle (P.S 2 (Maybe.Just 3) 4)) "nested constructor middle")
+  (assert-equal test 5 (nested-last (P.Q 2 (Maybe.Just 3))) "nested constructor last")
+  (assert-equal test 7 (nested-last-nothing (P.Q 7 (Maybe.Nothing))) "sibling before nested Nothing")
+  (assert-equal test 5 (two-nested (P.T (Maybe.Just 2) (Maybe.Just 3))) "two nested constructors")
+  (assert-equal test 9 (sibling-before-after (P.S 2 (Maybe.Just 3) 4)) "siblings before and after nested")
+  (assert-equal test 3 (wild-before (P.Q 2 (Maybe.Just 3))) "wildcard before nested")
+  (assert-equal test 2 (wild-inner (P.Q 2 (Maybe.Just 3))) "wildcard inside nested")
+  (assert-equal test 8 (no-binder-nested (P.Q 8 (Maybe.Nothing))) "nested Nothing no inner binder")
+  (assert-equal test 1 (no-binder-nested (P.Q 8 (Maybe.Just 9))) "nested Just wildcards")
+  (assert-equal test 5 (multi-case (P.Q 2 (Maybe.Just 3))) "multi-case Q")
+  (assert-equal test 5 (multi-case (P.R (Maybe.Just 3) 2)) "multi-case R")
+  (assert-equal test 4 (multi-case (P.T (Maybe.Just 4) (Maybe.Nothing))) "multi-case T")
+  (assert-equal test 5 (reuse-name-arms (P.Q 2 (Maybe.Just 3))) "reuse names arm Q")
+  (assert-equal test 5 (reuse-name-arms (P.R (Maybe.Just 2) 3)) "reuse names arm R")
+  (assert-equal test 6 (shadow-id (Maybe.Just 2)) "shadow generic id")
+  (assert-equal test 6 (shadow-zero (Maybe.Just 2)) "shadow interface zero")
+  (assert-equal test 2 (nested-string (P.Q @"a" (Maybe.Just @"b"))) "generic String params")
+  (assert-equal test 4321 (issue-1618) "nested product members")
+  (assert-equal test 5 (match-ref-nested &(P.Q 2 (Maybe.Just 3))) "match-ref nested")
+  (assert-equal test 4321 (match-ref-1618 &(Outer.Two (Inner.Pair 1 2) (Inner.Pair 3 4))) "match-ref nested products")
+  (assert-equal test 2 (nested-string (P.Q @"x" (Maybe.Just @"y"))) "owned nested Strings")
+  (assert-equal test 3 (nested-array (Maybe.Just (Maybe.Just [1 2 3]))) "owned nested Array")
+  (assert-equal test 15 (nested-inside-let (P.Q 2 (Maybe.Just 3))) "nested match inside let")
+  (assert-equal test 5 (nested-inside-lambda (P.Q 2 (Maybe.Just 3))) "nested match inside lambda")
+  (assert-equal test 5 (capture-nested (P.Q 2 (Maybe.Just 3))) "closure capturing nested binders")
+  (assert-equal test 5 (match-inside-match (Maybe.Just (P.Q 2 (Maybe.Just 3)))) "match inside match")
+  (assert-equal test 6 (shadow-across-depth (Maybe.Just (Maybe.Just 3))) "same name reused at inner depth")
+  (assert-equal test 3 (recursive-nested-pattern (the (Nest (Nest (Nest Int))) (Nest.Nested (Nest.Nested (Nest.End))))) "nested recursive constructors")
+  (assert-equal test 7 (product-in-sum (Holder.Wrap (Point.init 3 4))) "product inside sum constructor")
+  (assert-equal test 4 (boxy-nested (Boxy.Hold (Maybe.Just 2))) "nested Maybe inside unary constructor")
+  (assert-equal test 2 (result-nested (the (Result (Maybe Int) Int) (Result.Success (Maybe.Just 2)))) "Result nested Just")
+  (assert-equal test 0 (result-nested (the (Result (Maybe Int) Int) (Result.Success (Maybe.Nothing)))) "Result nested Nothing")
+  (assert-equal test -1 (result-nested (the (Result (Maybe Int) Int) (Result.Error 9))) "Result Error case")
+  (assert-no-leak test leak-nested-strings "nested String match does not leak")
+  (assert-no-leak test leak-nested-array "nested Array match does not leak")
+  (assert-no-leak test leak-match-ref-strings "match-ref nested Strings does not leak"))
