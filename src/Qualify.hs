@@ -325,7 +325,8 @@ qualifyMatch typeEnv globalEnv env (XObj (Lst (matchExpr@(XObj (Match _) _ _) : 
     foldVars :: Env -> XObj -> Either QualificationError Env
     foldVars env' v@(XObj (Sym path _) _ _) = (replaceLeft (FailedToQualifySymbols v) (E.insertX env' path v))
     -- Nested sumtypes; fold recursively -- is there a more efficient way?
-    foldVars _ (XObj (Lst (_ : ys)) _ _) = foldM foldVars innerEnv ys
+    -- Keep previously collected binders instead of restarting from an empty case env.
+    foldVars env' (XObj (Lst (_ : ys)) _ _) = foldM foldVars env' ys
     foldVars _ v = Left $ NonVariableInMatch v
 qualifyMatch _ _ _ xobj = Left $ FailedToQualifySymbols xobj
 

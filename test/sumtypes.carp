@@ -5,6 +5,8 @@
 
 (deftype A (F [(Fn [] Int)]))
 (deftype (Nest a) (Nested [a]) (End []))
+(deftype Inner (Pair [Int Int]))
+(deftype Outer (Two [Inner Inner]))
 
 (def nest (Nest.Nested (Nest.Nested (Nest.Nested 123))))
 
@@ -48,4 +50,18 @@
                   (match-ref &n
                              (Nest.Nested (Nest.Nested (Nest.Nested s))) s)
                   "match-ref works on deeply nested sumtype"))
+  (assert-equal test
+    4321
+    (match (Outer.Two (Inner.Pair 1 2) (Inner.Pair 3 4))
+      (Outer.Two (Inner.Pair v1 v2) (Inner.Pair v3 v4))
+        (+ v1 (+ (* 10 v2) (+ (* 100 v3) (* 1000 v4))))
+      _ 0)
+    "nested product members use the outer field index")
+  (assert-equal test
+    4321
+    (match-ref &(Outer.Two (Inner.Pair 1 2) (Inner.Pair 3 4))
+      (Outer.Two (Inner.Pair v1 v2) (Inner.Pair v3 v4))
+        (+ @v1 (+ (* 10 @v2) (+ (* 100 @v3) (* 1000 @v4))))
+      _ 0)
+    "match-ref nested product members")
 )

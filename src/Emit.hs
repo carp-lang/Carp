@@ -498,7 +498,7 @@ toC toCMode emitLines mutualGroup (Binder meta root) = renderEmitterState (execS
                           ++ ";\n"
                       )
               emitCaseMatcher periodOrArrow caseName (XObj (Lst (XObj (Sym (SymPath _ innerCaseName) _) _ _ : xs)) _ _) index =
-                zipWithM_ (\x i -> emitCaseMatcher periodOrArrow (caseName ++ ".member" ++ show i ++ ".u." ++ removeSuffix innerCaseName) x index) xs ([0 ..] :: [Int])
+                zipWithM_ (\x i -> emitCaseMatcher periodOrArrow (caseName ++ ".member" ++ show index ++ ".u." ++ removeSuffix innerCaseName) x (fromIntegral i)) xs ([0 ..] :: [Int])
               emitCaseMatcher _ _ xobj _ =
                 error ("Failed to emit case matcher for: " ++ pretty xobj)
               removeOuterRefTyIfMatchRef :: Ty -> Ty
