@@ -30,6 +30,11 @@
     (Pair.Both bottom (Maybe.Just y)) (+ bottom y)
     _ 0))
 
+(defn in-nested-nothing [p]
+  (match p
+    (Pair.Both bottom (Maybe.Nothing)) bottom
+    _ 0))
+
 (defn in-closure [x]
   (let [bottom (+ x 1)]
     (call &(fn [] (* bottom 2)))))
@@ -53,6 +58,7 @@
   (assert-equal test 1 (unused-in-let 1) "unused let binding")
   (assert-equal test 4 (in-match (Maybe.Just 2)) "match variable")
   (assert-equal test 5 (in-nested-match (Pair.Both 2 (Maybe.Just 3))) "nested match with earlier binder")
+  (assert-equal test 7 (in-nested-nothing (Pair.Both 7 (Maybe.Nothing))) "nested Nothing keeps earlier binder")
   (assert-equal test 4 (in-closure 1) "captured let binding")
   (assert-equal test 4 (in-set 1) "let binding changed with set!")
   (assert-equal test 4 (local-function 1) "let binding that holds a function")

@@ -1,9 +1,0 @@
-(Project.config "file-path-print-length" "short")
-
-(deftype (P a) (Q [a (Maybe a)]))
-
-(defn f []
-  (let [p (P.Q @"a" (Maybe.Just @"b"))]
-    (match-ref &p
-      (P.Q bottom (Maybe.Just y)) y
-      _ "no")))

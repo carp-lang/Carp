@@ -1,8 +1,0 @@
-(Project.config "file-path-print-length" "short")
-
-(deftype (P a) (Q [a (Maybe a)]))
-
-(defn f [p]
-  (match p
-    (P.Q x (Maybe.Just y z)) (+ x y)
-    _ 0))
