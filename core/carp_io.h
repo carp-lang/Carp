@@ -18,10 +18,22 @@ String IO_get_MINUS_line() {
     size_t sofar = 0;
     while (1) {
         b = CARP_REALLOC(b, cap);
-        b[cap - 1] = -1;
-        if (!fgets(b + sofar, cap - sofar, stdin)) break;
-        sofar = cap - 1;
-        if (b[cap - 1] == -1) break;
+
+        size_t room = cap - sofar;
+        char* chunk = fgets(b + sofar, room, stdin);
+
+        if (!chunk || ferror(stdin)) {
+          // EOF or error without anything read; terminate the string
+          b[sofar] = '\0';
+          break;
+        }
+        // chunk *will* be null-terminated here by fgets
+        // EOF reached after reading, buffer is already null-terminated by fgets
+        if (feof(stdin)) break;
+        // if we reached the end of a line, we're done
+        if (memchr(b + sofar, '\n', room - 1)) break;
+        // otherwise, advance (this will overwrite '\0' on the next pass)
+        sofar += room - 1;
         cap *= 2;
     }
     return b;
