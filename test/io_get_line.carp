@@ -1,0 +1,106 @@
+(windows-only ; these tests use POSIX pipes, dup2, unistd.h and "/"
+  (quit))
+
+(load "Test.carp")
+(use-all IO String Array Test)
+
+; IO.get-line is implemented in C (core/carp_io.h, IO_get_MINUS_line).
+; Each subtest feeds stdin from a string: the bytes go into a pipe whose read
+; end is dup2'ed onto fd 0, so nothing touches the filesystem and no ambient
+; stdin is needed.
+;
+; AddressSanitizer is on because the EOF case below is a read of
+; uninitialised memory: whether it is visible depends on what the allocator
+; hands back (macOS zeroes the block, glibc does not). ASan fills fresh
+; allocations with 0xbe, so the unterminated buffer makes strlen read past the
+; allocation and aborts deterministically. Same approach as test/memory.carp,
+; test/box.carp and test/vectorn.carp.
+(Debug.sanitize-addresses)
+
+(system-include "unistd.h")
+(register pipe (Fn [(Ptr Int)] Int))
+(register write (Fn [Int (Ptr CChar) Int] Int))
+(register close (Fn [Int] Int))
+(register dup2 (Fn [Int Int] Int))
+(register clearerr (Fn [(Ptr FILE)] ()))
+(register setvbuf (Fn [(Ptr FILE) (Ptr CChar) Int Int] Int))
+(register fflush (Fn [(Ptr FILE)] Int))
+(register ferror (Fn [(Ptr FILE)] Int))
+(register fgetc (Fn [(Ptr FILE)] Int))
+
+;; create a pipe to write a string as if it was from stdin.
+;; buffered? = false makes stdin unbuffered, so that excess bytes stay in the
+;; pipe instead of in stdio's buffer and each subtest starts clean;
+;; buffered? = true leaves stdio prefetching, which the read-error test needs.
+(defn stdin-from-string [content buffered?]
+  (let [fds (Array.allocate 2)]
+    (do
+      ; 0 is _IOFBF and 2 is _IONBF in <stdio.h>. Calling setvbuf after I/O
+      ; has happened is technically not allowed, but the only alternative is
+      ; splitting these into several processes; it works on macOS and glibc.
+      (ignore (setvbuf IO.Raw.stdin NULL (if buffered? 0 2) 0))
+      (ignore (pipe (Array.unsafe-raw &fds)))
+      (ignore (write @(Array.unsafe-nth &fds 1)
+                     (String.cstr &content)
+                     (String.length &content)))
+      (ignore (close @(Array.unsafe-nth &fds 1)))
+      (ignore (dup2 @(Array.unsafe-nth &fds 0) 0))
+      (ignore (close @(Array.unsafe-nth &fds 0)))
+      (clearerr IO.Raw.stdin))))
+
+;; need to write this recursively due to how `for` and `test` work...
+(defn check-lengths [state len]
+  (if (> len 1024)
+    state
+    (let [content (String.concat &[(String.repeat len "x") @"\n" @"yy\n" @"zz\n"])]
+      (do
+        (stdin-from-string content false)
+        (let [first-line (get-line)
+              second-line (get-line)]
+          (check-lengths
+           (assert-equal &state &[(+ 1 len) 3]
+                         &[(String.length &first-line) (String.length &second-line)]
+                         &(fstr "line length {len} works"))
+           (+ len 1)))))))
+
+; A read error *in the middle of a line*: fd 0 is fed from a pipe with 200
+; bytes and no newline, and - while stdio still holds 199 of them in its input
+; buffer - fd 0 is pointed at a directory, which opens fine but makes read()
+; fail (EISDIR). get-line then takes the buffered bytes in whole fgets chunks
+; (63, then 64) and the refill that would fetch the rest of the line fails.
+(defn mid-line-error-result []
+  (let-do [content (String.repeat 200 "x")]
+    (stdin-from-string content true)
+    ; Pull one byte so stdio reads the other 199 into its buffer.
+    (ignore (fgetc IO.Raw.stdin))
+    (let-do [dir-fd (IO.Raw.open "/" IO.Raw.O-RDONLY)]
+      (ignore (dup2 dir-fd 0))
+      (let-do [line (get-line)
+               len (String.length &line)
+               errored (if (> (ferror IO.Raw.stdin) 0) 1 0)]
+        (ignore (IO.Raw.close-fd dir-fd))
+        [len errored]))))
+
+(deftest test
+  (subtest test "get-line: lengths 1-1024"
+    (check-lengths (Test.State.copy test) 1))
+
+  (subtest test "get-line: read error mid-line"
+    (assert-equal test &[127 1] &(mid-line-error-result)
+                  "a read error mid-line returns the prefix read so far"))
+
+  ; At EOF, get-line must return the empty string. The current implementation
+  ; returns a freshly realloc'ed 64-byte buffer that is only written at index
+  ; 63, so the returned string is uninitialised memory: it happens to read as
+  ; empty when the allocator zeroes the block (macOS) and is garbage when it
+  ; does not (glibc, or MallocScribble=1 on macOS). With ASan on it is caught
+  ; regardless - the unterminated buffer overflows the allocation in strlen.
+  (subtest test "get-line: EOF"
+    (do
+      ; stdout is block-buffered when piped and ASan aborts without flushing,
+      ; so push the output of the subtests above out before that happens.
+      (ignore (fflush NULL))
+      (stdin-from-string (String.zero) false)
+      (let [line (get-line)
+            len (String.length &line)]
+        (assert-equal test 0 len "get-line at EOF returns the empty string")))))
